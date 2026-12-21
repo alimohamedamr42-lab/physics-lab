@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
-import { createDynamoRig, createDynamoBoardTexture, DYNAMO_QUESTIONS } from './dynamo';
 
 /**
  * Error boundary wrapping the 3D simulation studio so runtime or WebGL
@@ -883,11 +882,7 @@ function MutualInductanceStudioInner() {
   const [selfTurnsN, setSelfTurnsN] = useState(40);
   const [selfLengthCm, setSelfLengthCm] = useState(15);
   const [selfAreaCm2, setSelfAreaCm2] = useState(12);
-  const [dynamoFreq, setDynamoFreq] = useState(1.2);
-  const [dynamoTurns, setDynamoTurns] = useState(100);
-  const [dynamoRectified, setDynamoRectified] = useState(false);
-  const [dynamoPaused, setDynamoPaused] = useState(false);
-  
+
   const [showPredictModal, setShowPredictModal] = useState(true);
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [selectedOptionIdx, setSelectedOptionIdx] = useState(null);
@@ -917,17 +912,9 @@ function MutualInductanceStudioInner() {
     bulbGlow: 0.48,
     galvoAngle: 0,
     lastTickRheostat: 55,
-        dynamoFreq: 1.2,
-    dynamoTurns: 100,
-    dynamoRectified: false,
-    dynamoPaused: false,
-    dynamoAngle: 0,
-    
   });
 
   const predictQuestions = [
-        ...DYNAMO_QUESTIONS,
-    
     {
       id: 'rheostat-up',
       title: 'توقع قبل التجربة — الريوستات',
@@ -1129,16 +1116,7 @@ function MutualInductanceStudioInner() {
     audioRef.current?.playSwitch(true);
     simRef.current.latchedAction = 'وضع العوامل المؤثرة على معامل الحث الذاتي (L)';
   }, []);
-  const handleSelectDynamoMode = useCallback(() => {
-    setExperimentMode('dynamo');
-    simRef.current.experimentMode = 'dynamo';
-    simRef.current.smoothedEmf = 0;
-    simRef.current.selfEmf = 0;
-    simRef.current.fluorescentFlash = 0;
-    audioRef.current?.playSwitch(true);
-    simRef.current.latchedAction = 'وضع المولد الكهربائي (الدينامو)';
-  }, []);
-  
+
   const handleSetSecondaryLoad = useCallback((nextLoad) => {
     if (simRef.current.secondaryLoad === nextLoad) return;
     setSecondaryLoad(nextLoad);
@@ -1533,9 +1511,7 @@ function MutualInductanceStudioInner() {
     const boardScreen = new THREE.Mesh(new THREE.PlaneGeometry(10.45, 4.9), chalkboardMat);
     boardScreen.position.set(0, 0, 0.08);
     chalkboardGroup.add(boardScreen);
-    const dynamoRig = createDynamoRig(scene);
 
-    
     let lastBoardSignature = '';
     let lastBoardUpdateMs = 0;
     const syncWallChalkboard = ({
@@ -2803,9 +2779,7 @@ function MutualInductanceStudioInner() {
       const isSelfFactorMode = simRef.current.experimentMode === 'selfFactor';
       const isSelfMode = simRef.current.experimentMode === 'self';
       const isSingleCoilView = isSelfMode || isSelfFactorMode;
-      const isDynamoMode = simRef.current.experimentMode === 'dynamo';
-      dynamoRig.root.visible = isDynamoMode;
-      
+
       if (isSelfFactorMode) {
         simRef.current.smoothedEmf = 0;
         simRef.current.selfEmf = 0;
@@ -2862,17 +2836,12 @@ function MutualInductanceStudioInner() {
       primaryGroup.scale.z += (targetScaleYZ - primaryGroup.scale.z) * Math.min(1, dt * 10);
       primaryGroup.position.y = 1.05 + (primaryGroup.scale.y - 1) * 0.88;
 
-            primaryGroup.visible = !isDynamoMode;
-      batteryGroup.visible = !isDynamoMode;
-      rheostatGroup.visible = !isDynamoMode;
-      switchGroup.visible = !isDynamoMode;
-      selfFluorescentGroup.visible = !isDynamoMode && isSelfMode;
-      secondaryGroup.visible = !isDynamoMode && !isSingleCoilView;
-      secondarySpool.spoolGroup.visible = !isDynamoMode && !isSingleCoilView;
-      secWireGroup.visible = !isDynamoMode && !isSingleCoilView;
-      galvoGroup.visible = !isDynamoMode && !isSingleCoilView;
-      bulbGroup.visible = !isDynamoMode && !isSingleCoilView;
-
+      selfFluorescentGroup.visible = isSelfMode;
+      secondaryGroup.visible = !isSingleCoilView;
+      secondarySpool.spoolGroup.visible = !isSingleCoilView;
+      secWireGroup.visible = !isSingleCoilView;
+      galvoGroup.visible = !isSingleCoilView;
+      bulbGroup.visible = !isSingleCoilView;
       if (isSingleCoilView) {
         dropZoneRing.material.opacity = 0;
       }
@@ -3074,19 +3043,7 @@ function MutualInductanceStudioInner() {
         areaCm2: simRef.current.selfAreaCm2,
         ironCore: simRef.current.ironCore,
       });
-      if (isDynamoMode) {
-                const dSnap = dynamoRig.update(dt, simRef.current);
-        
-        if (now - lastBoardUpdateMs >= 90) {
-          lastBoardUpdateMs = now;
-          lastBoardSignature = 'dynamo-active';
-          const dTex = createDynamoBoardTexture(dSnap);
-          if (boardScreen.material.map) boardScreen.material.map.dispose();
-          boardScreen.material.map = dTex;
-          boardScreen.material.needsUpdate = true;
-        }
-      } else {
-                
+
       syncWallChalkboard({
         emf2Val: liveEmf,
         selfLVal: liveSelfL,
@@ -3113,8 +3070,7 @@ function MutualInductanceStudioInner() {
         flashValFlag: flashVal,
         nowMs: now,
       });
-              }
-          
+
       renderer.render(scene, camera);
     };
 
@@ -3183,20 +3139,8 @@ function MutualInductanceStudioInner() {
                 : 'bg-yellow-500/15 hover:bg-yellow-500/25 border-yellow-400/40 text-yellow-200'
             }`}
           >
-            معامل الحث الذاتي (L)          </button>
-          
-                    <button
-            type="button"
-            onClick={handleSelectDynamoMode}
-            className={`px-3.5 py-1.5 rounded-xl backdrop-blur-md border text-xs font-extrabold transition cursor-pointer ${
-              experimentMode === 'dynamo'
-                ? 'bg-emerald-500/35 hover:bg-emerald-500/45 border-emerald-300/70 text-emerald-100'
-                : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/40 text-emerald-200'
-            }`}
-          >
-            الدينامو (المولد الكهربائي)
+            معامل الحث الذاتي (L)
           </button>
-
           <button
             type="button"
             onClick={() => {
@@ -3243,79 +3187,6 @@ function MutualInductanceStudioInner() {
       </div>
 
       <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl">
-                {experimentMode === 'dynamo' ? (
-          <div className="pointer-events-auto rounded-2xl bg-slate-950/80 backdrop-blur-md border border-emerald-400/30 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shadow-2xl">
-            <div className="flex flex-col gap-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
-              <div className="flex justify-between text-xs font-bold text-emerald-200">
-                <span>تردد الدوران (f)</span>
-                <span>{dynamoFreq.toFixed(1)} Hz</span>
-              </div>
-              <input
-                type="range"
-                min="0.4"
-                max="3.0"
-                step="0.2"
-                value={dynamoFreq}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setDynamoFreq(v);
-                  simRef.current.dynamoFreq = v;
-                }}
-                className="w-full accent-emerald-400 cursor-pointer"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
-              <div className="flex justify-between text-xs font-bold text-amber-200">
-                <span>عدد لفات الملف (N)</span>
-                <span>{dynamoTurns} لفة</span>
-              </div>
-              <input
-                type="range"
-                min="50"
-                max="300"
-                step="10"
-                value={dynamoTurns}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setDynamoTurns(v);
-                  simRef.current.dynamoTurns = v;
-                }}
-                className="w-full accent-amber-400 cursor-pointer"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next = !dynamoRectified;
-                setDynamoRectified(next);
-                simRef.current.dynamoRectified = next;
-                audioRef.current?.playSwitch(next);
-              }}
-              className={`rounded-xl p-2.5 border text-xs font-extrabold transition cursor-pointer ${
-                dynamoRectified
-                  ? 'bg-amber-500/30 border-amber-300/60 text-amber-100'
-                  : 'bg-sky-500/20 border-sky-300/40 text-sky-100'
-              }`}
-            >
-              {dynamoRectified ? 'المبدّل: أسطوانة مشقوقة (موحد الاتجاه)' : 'المبدّل: حلقتان منزلقان (تيار متردد)'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next = !dynamoPaused;
-                setDynamoPaused(next);
-                simRef.current.dynamoPaused = next;
-              }}
-              className="rounded-xl p-2.5 border border-white/20 bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white transition cursor-pointer"
-            >
-              {dynamoPaused ? '▶️ استئناف دوران الملف' : '⏸️ إيقاف لحظي لفحص الزاوية'}
-            </button>
-          </div>
-        ) : null}
-
         {experimentMode === 'selfFactor' ? (
           <div className="pointer-events-auto rounded-2xl bg-slate-950/75 backdrop-blur-md border border-white/15 p-3 sm:p-4 shadow-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
             <div className="flex flex-col gap-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
