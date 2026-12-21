@@ -3075,16 +3075,8 @@ function MutualInductanceStudioInner() {
         ironCore: simRef.current.ironCore,
       });
       if (isDynamoMode) {
-        const dSnap = dynamoRig.update(dt, simRef.current);
-        if (now - lastBoardUpdateMs >= 90) {
-          lastBoardUpdateMs = now;
-          lastBoardSignature = 'dynamo-active';
-          const dTex = createDynamoBoardTexture(dSnap);
-          if (boardScreen.material.map) boardScreen.material.map.dispose();
-          boardScreen.material.map = dTex;
+                const dSnap = dynamoRig.update(dt, simRef.current);
         
-              if (isDynamoMode) {
-        const dSnap = dynamoRig.update(dt, simRef.current);
         if (now - lastBoardUpdateMs >= 90) {
           lastBoardUpdateMs = now;
           lastBoardSignature = 'dynamo-active';
